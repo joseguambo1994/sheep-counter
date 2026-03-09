@@ -37,7 +37,7 @@ def main() -> int:
 
     camera = RTSPCamera(args.rtsp_url)
     detector = YOLODetector(model_path="yolov8n.pt")
-    sheep_counter = SheepCounterService(confidence_threshold=0.4)
+    sheep_counter = SheepCounterService(confidence_threshold=0.25)
     use_case = CountSheepUseCase(
         camera=camera,
         detector=detector,

@@ -8,7 +8,7 @@ from domain.entities.detection import Detection
 class SheepCounterService:
     """Filters detections to sheep above threshold and returns count."""
 
-    def __init__(self, confidence_threshold: float = 0.4) -> None:
+    def __init__(self, confidence_threshold: float = 0.25) -> None:
         self._confidence_threshold = confidence_threshold
 
     def count_sheep(self, detections: list[Detection]) -> int:
