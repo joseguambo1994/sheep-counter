@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import sys
+from typing import Literal
 
 import cv2
 
 from application.use_cases.count_sheep_stream import CountSheepStreamUseCase
+from domain.services.line_crossing_counter_service import LineCrossingCounterService
 from domain.services.sheep_counter_service import SheepCounterService
 from infrastructure.camera.rtsp_camera import RTSPCamera
 from infrastructure.detection.yolo_detector import YOLODetector
@@ -34,6 +36,18 @@ def parse_args() -> argparse.Namespace:
         default=3.0,
         help="How long to analyze the stream in seconds (default: 3.0).",
     )
+    parser.add_argument(
+        "--line-position-ratio",
+        type=float,
+        default=0.5,
+        help="Virtual line horizontal position ratio (0.0 to 1.0, default: 0.5).",
+    )
+    parser.add_argument(
+        "--direction",
+        choices=["left-to-right", "right-to-left", "both"],
+        default="left-to-right",
+        help="Count crossing direction (default: left-to-right).",
+    )
     return parser.parse_args()
 
 
@@ -44,10 +58,15 @@ def main() -> int:
     camera = RTSPCamera(args.rtsp_url)
     detector = YOLODetector(model_path="yolov8n.pt")
     sheep_counter = SheepCounterService(confidence_threshold=0.25)
+    line_crossing_counter = LineCrossingCounterService(
+        line_position_ratio=args.line_position_ratio,
+        direction=cast_direction(args.direction),
+    )
     use_case = CountSheepStreamUseCase(
         camera=camera,
         detector=detector,
         sheep_counter=sheep_counter,
+        line_crossing_counter=line_crossing_counter,
     )
 
     try:
@@ -71,9 +90,16 @@ def main() -> int:
     total_frames = len(result.frames)
     for index, frame_result in enumerate(result.frames, start=1):
         frame_to_write = frame_result.annotated_frame.copy()
+        cv2.line(
+            frame_to_write,
+            (result.line_x, 0),
+            (result.line_x, frame_height),
+            (0, 255, 255),
+            2,
+        )
         cv2.putText(
             frame_to_write,
-            f"Sheep count: {frame_result.sheep_count}",
+            f"Current sheep: {frame_result.sheep_count}",
             (20, 40),
             cv2.FONT_HERSHEY_SIMPLEX,
             1.0,
@@ -83,8 +109,18 @@ def main() -> int:
         )
         cv2.putText(
             frame_to_write,
-            f"Frame: {index}/{total_frames}",
+            f"Cumulative crossings: {frame_result.cumulative_crossings}",
             (20, 80),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (255, 255, 255),
+            2,
+            cv2.LINE_AA,
+        )
+        cv2.putText(
+            frame_to_write,
+            f"Frame: {index}/{total_frames}",
+            (20, 115),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.8,
             (255, 255, 255),
@@ -96,9 +132,15 @@ def main() -> int:
     writer.release()
 
     print(f"Max sheep detected in {args.duration_seconds:.1f}s: {result.max_sheep_count}")
+    print(f"Cumulative crossings ({args.direction}): {result.total_crossings}")
     print(f"Processed frames: {total_frames}")
     print(f"Annotated video saved to: {args.output}")
     return 0
+
+
+def cast_direction(value: str) -> Literal["left-to-right", "right-to-left", "both"]:
+    """Narrow argparse string value to supported direction literal."""
+    return value  # argparse choices enforce the valid values
 
 
 if __name__ == "__main__":
