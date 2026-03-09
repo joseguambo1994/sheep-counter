@@ -40,11 +40,17 @@ def parse_args() -> argparse.Namespace:
         "--line-position-ratio",
         type=float,
         default=0.5,
-        help="Virtual line horizontal position ratio (0.0 to 1.0, default: 0.5).",
+        help="Line position ratio on active axis (x for left/right, y for top/bottom).",
     )
     parser.add_argument(
         "--direction",
-        choices=["left-to-right", "right-to-left", "both"],
+        choices=[
+            "left-to-right",
+            "right-to-left",
+            "both",
+            "top-to-bottom",
+            "bottom-to-top",
+        ],
         default="left-to-right",
         help="Count crossing direction (default: left-to-right).",
     )
@@ -90,13 +96,22 @@ def main() -> int:
     total_frames = len(result.frames)
     for index, frame_result in enumerate(result.frames, start=1):
         frame_to_write = frame_result.annotated_frame.copy()
-        cv2.line(
-            frame_to_write,
-            (result.line_x, 0),
-            (result.line_x, frame_height),
-            (0, 255, 255),
-            2,
-        )
+        if result.line_axis == "x":
+            cv2.line(
+                frame_to_write,
+                (result.line_coordinate, 0),
+                (result.line_coordinate, frame_height),
+                (0, 255, 255),
+                2,
+            )
+        else:
+            cv2.line(
+                frame_to_write,
+                (0, result.line_coordinate),
+                (frame_width, result.line_coordinate),
+                (0, 255, 255),
+                2,
+            )
         cv2.putText(
             frame_to_write,
             f"Current sheep: {frame_result.sheep_count}",
@@ -138,7 +153,9 @@ def main() -> int:
     return 0
 
 
-def cast_direction(value: str) -> Literal["left-to-right", "right-to-left", "both"]:
+def cast_direction(
+    value: str,
+) -> Literal["left-to-right", "right-to-left", "both", "top-to-bottom", "bottom-to-top"]:
     """Narrow argparse string value to supported direction literal."""
     return value  # argparse choices enforce the valid values
 

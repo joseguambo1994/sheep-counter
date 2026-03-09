@@ -41,7 +41,8 @@ class CountSheepStreamResult:
     fps: float
     max_sheep_count: int
     total_crossings: int
-    line_x: int
+    line_axis: str
+    line_coordinate: int
 
 
 class CountSheepStreamUseCase:
@@ -70,10 +71,12 @@ class CountSheepStreamUseCase:
             detections, annotated_frame = self._detector.detect(frame)
             sheep_detections = self._sheep_counter.filter_sheep_detections(detections)
             sheep_count = len(sheep_detections)
+            frame_height = int(annotated_frame.shape[0])
             frame_width = int(annotated_frame.shape[1])
             cumulative_crossings = self._line_crossing_counter.update(
                 sheep_detections=sheep_detections,
                 frame_width=frame_width,
+                frame_height=frame_height,
             )
             max_sheep_count = max(max_sheep_count, sheep_count)
             processed_frames.append(
@@ -89,5 +92,6 @@ class CountSheepStreamUseCase:
             fps=fps,
             max_sheep_count=max_sheep_count,
             total_crossings=self._line_crossing_counter.total_crossings,
-            line_x=self._line_crossing_counter.line_x,
+            line_axis=self._line_crossing_counter.line_axis,
+            line_coordinate=self._line_crossing_counter.line_coordinate,
         )

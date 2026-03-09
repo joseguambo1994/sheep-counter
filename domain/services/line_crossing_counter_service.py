@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+from typing import Literal
 
 from domain.entities.detection import Detection
 
@@ -30,35 +31,54 @@ class LineCrossingCounterService:
     ) -> None:
         if not 0.05 <= line_position_ratio <= 0.95:
             raise ValueError("line_position_ratio must be between 0.05 and 0.95.")
-        if direction not in {"left-to-right", "right-to-left", "both"}:
-            raise ValueError("direction must be one of: left-to-right, right-to-left, both.")
+        if direction not in {
+            "left-to-right",
+            "right-to-left",
+            "both",
+            "top-to-bottom",
+            "bottom-to-top",
+        }:
+            raise ValueError(
+                "direction must be one of: left-to-right, right-to-left, both, top-to-bottom, bottom-to-top."
+            )
 
         self._line_position_ratio = line_position_ratio
         self._direction = direction
         self._max_distance_px = max_distance_px
         self._max_missed_frames = max_missed_frames
+        self._line_axis: Literal["x", "y"] = (
+            "x" if direction in {"left-to-right", "right-to-left", "both"} else "y"
+        )
 
-        self._line_x: int | None = None
+        self._line_coordinate: int | None = None
         self._tracks: dict[int, _TrackState] = {}
         self._next_track_id = 1
         self._total_crossings = 0
 
     @property
-    def line_x(self) -> int:
-        """Return line x-coordinate in pixels once initialized."""
-        if self._line_x is None:
+    def line_axis(self) -> Literal["x", "y"]:
+        """Return the axis used for line-crossing checks."""
+        return self._line_axis
+
+    @property
+    def line_coordinate(self) -> int:
+        """Return line coordinate in pixels once initialized."""
+        if self._line_coordinate is None:
             return 0
-        return self._line_x
+        return self._line_coordinate
 
     @property
     def total_crossings(self) -> int:
         """Return cumulative crossing count."""
         return self._total_crossings
 
-    def update(self, sheep_detections: list[Detection], frame_width: int) -> int:
+    def update(self, sheep_detections: list[Detection], frame_width: int, frame_height: int) -> int:
         """Update tracker with frame detections and return cumulative crossings."""
-        if self._line_x is None:
-            self._line_x = int(frame_width * self._line_position_ratio)
+        if self._line_coordinate is None:
+            if self._line_axis == "x":
+                self._line_coordinate = int(frame_width * self._line_position_ratio)
+            else:
+                self._line_coordinate = int(frame_height * self._line_position_ratio)
 
         centroids = [self._centroid(det) for det in sheep_detections]
         unmatched_indices = set(range(len(centroids)))
@@ -74,7 +94,7 @@ class LineCrossingCounterService:
             unmatched_indices.remove(best_idx)
             new_centroid = centroids[best_idx]
             previous_side = track.side
-            current_side = self._side(new_centroid[0])
+            current_side = self._region(new_centroid)
 
             if (
                 not track.has_crossed
@@ -92,7 +112,7 @@ class LineCrossingCounterService:
             centroid = centroids[detection_index]
             self._tracks[self._next_track_id] = _TrackState(
                 centroid=centroid,
-                side=self._side(centroid[0]),
+                side=self._region(centroid),
             )
             self._next_track_id += 1
 
@@ -126,7 +146,11 @@ class LineCrossingCounterService:
             return previous_side != current_side
         if self._direction == "left-to-right":
             return previous_side == "left" and current_side == "right"
-        return previous_side == "right" and current_side == "left"
+        if self._direction == "right-to-left":
+            return previous_side == "right" and current_side == "left"
+        if self._direction == "top-to-bottom":
+            return previous_side == "top" and current_side == "bottom"
+        return previous_side == "bottom" and current_side == "top"
 
     @staticmethod
     def _centroid(detection: Detection) -> tuple[float, float]:
@@ -134,8 +158,12 @@ class LineCrossingCounterService:
         x1, y1, x2, y2 = detection.bounding_box
         return ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
 
-    def _side(self, x_position: float) -> str:
-        """Map x position to left/right side of the counting line."""
-        if self._line_x is None:
-            raise RuntimeError("line_x not initialized.")
-        return "left" if x_position < self._line_x else "right"
+    def _region(self, centroid: tuple[float, float]) -> str:
+        """Map centroid to region split by configured counting line."""
+        if self._line_coordinate is None:
+            raise RuntimeError("line coordinate not initialized.")
+
+        x_position, y_position = centroid
+        if self._line_axis == "x":
+            return "left" if x_position < self._line_coordinate else "right"
+        return "top" if y_position < self._line_coordinate else "bottom"
