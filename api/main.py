@@ -15,6 +15,33 @@ from infrastructure.camera.rtsp_camera import RTSPCamera
 from infrastructure.detection.yolo_detector import YOLODetector
 
 
+def draw_text_with_bg(
+    frame: cv2.typing.MatLike,
+    text: str,
+    origin: tuple[int, int],
+    font: int,
+    font_scale: float,
+    text_color: tuple[int, int, int],
+    thickness: int,
+    padding: int = 8,
+    bg_color: tuple[int, int, int] = (255, 255, 255),
+    bg_alpha: float = 0.78,
+) -> None:
+    """Draw text with a semi-opaque white background rectangle."""
+    (text_width, text_height), baseline = cv2.getTextSize(text, font, font_scale, thickness)
+    x, y = origin
+
+    x1 = max(0, x - padding)
+    y1 = max(0, y - text_height - padding)
+    x2 = min(frame.shape[1] - 1, x + text_width + padding)
+    y2 = min(frame.shape[0] - 1, y + baseline + padding)
+
+    overlay = frame.copy()
+    cv2.rectangle(overlay, (x1, y1), (x2, y2), bg_color, -1)
+    cv2.addWeighted(overlay, bg_alpha, frame, 1.0 - bg_alpha, 0, frame)
+    cv2.putText(frame, text, origin, font, font_scale, text_color, thickness, cv2.LINE_AA)
+
+
 def parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(
@@ -136,35 +163,32 @@ def main() -> int:
             current_thickness = 5
             crossings_thickness = 7
 
-            cv2.putText(
+            draw_text_with_bg(
                 frame_to_write,
                 current_text,
                 (20, 90),
                 cv2.FONT_HERSHEY_COMPLEX,
                 current_scale,
-                (0, 255, 0),
+                (0, 0, 255),
                 current_thickness,
-                cv2.LINE_AA,
             )
-            cv2.putText(
+            draw_text_with_bg(
                 frame_to_write,
                 crossings_text,
                 (20, 180),
                 cv2.FONT_HERSHEY_TRIPLEX,
                 crossings_scale,
-                (0, 0, 255),
+                (255, 0, 0),
                 crossings_thickness,
-                cv2.LINE_AA,
             )
-            cv2.putText(
+            draw_text_with_bg(
                 frame_to_write,
                 f"Frame: {overlay_frame_number}",
                 (20, 235),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 1.0,
-                (255, 255, 255),
+                (40, 40, 40),
                 2,
-                cv2.LINE_AA,
             )
 
             writer.write(frame_to_write)
