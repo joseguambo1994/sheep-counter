@@ -15,6 +15,24 @@ class RTSPCamera:
     def __init__(self, rtsp_url: str) -> None:
         self._rtsp_url = rtsp_url
 
+    def open_capture(self) -> tuple[Any, float]:
+        """
+        Open RTSP capture and return handle plus resolved FPS.
+
+        Raises:
+            RuntimeError: If stream cannot be opened.
+        """
+        cap = cv2.VideoCapture(self._rtsp_url)
+        if not cap.isOpened():
+            cap.release()
+            raise RuntimeError(f"Could not open RTSP stream: {self._rtsp_url}")
+
+        fps = float(cap.get(cv2.CAP_PROP_FPS))
+        if not math.isfinite(fps) or fps <= 1.0:
+            fps = 20.0
+
+        return cap, fps
+
     def capture_frame(self) -> Any:
         """
         Connect to RTSP stream and capture one frame.
@@ -22,10 +40,7 @@ class RTSPCamera:
         Raises:
             RuntimeError: If stream cannot be opened or frame cannot be read.
         """
-        cap = cv2.VideoCapture(self._rtsp_url)
-        if not cap.isOpened():
-            cap.release()
-            raise RuntimeError(f"Could not open RTSP stream: {self._rtsp_url}")
+        cap, _ = self.open_capture()
 
         success, frame = cap.read()
         cap.release()
@@ -48,14 +63,7 @@ class RTSPCamera:
         if duration_seconds <= 0:
             raise RuntimeError("duration_seconds must be greater than 0.")
 
-        cap = cv2.VideoCapture(self._rtsp_url)
-        if not cap.isOpened():
-            cap.release()
-            raise RuntimeError(f"Could not open RTSP stream: {self._rtsp_url}")
-
-        fps = float(cap.get(cv2.CAP_PROP_FPS))
-        if not math.isfinite(fps) or fps <= 1.0:
-            fps = 20.0
+        cap, fps = self.open_capture()
 
         start_time = time.monotonic()
         frames: list[Any] = []
