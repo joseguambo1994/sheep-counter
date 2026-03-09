@@ -129,32 +129,39 @@ def main() -> int:
                 )
 
             overlay_frame_number = processed_frames + 1
+            current_text = f"OVEJAS EN FRAME: {sheep_count}"
+            crossings_text = f"TOTAL DE OVEJAS: {cumulative_crossings}"
+            current_scale = 2.4
+            crossings_scale = 3.2
+            current_thickness = 5
+            crossings_thickness = 7
+
             cv2.putText(
                 frame_to_write,
-                f"Current sheep: {sheep_count}",
-                (20, 40),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                1.0,
+                current_text,
+                (20, 90),
+                cv2.FONT_HERSHEY_COMPLEX,
+                current_scale,
                 (0, 255, 0),
-                2,
+                current_thickness,
                 cv2.LINE_AA,
             )
             cv2.putText(
                 frame_to_write,
-                f"Cumulative crossings: {cumulative_crossings}",
-                (20, 80),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.8,
-                (255, 255, 255),
-                2,
+                crossings_text,
+                (20, 180),
+                cv2.FONT_HERSHEY_TRIPLEX,
+                crossings_scale,
+                (0, 0, 255),
+                crossings_thickness,
                 cv2.LINE_AA,
             )
             cv2.putText(
                 frame_to_write,
                 f"Frame: {overlay_frame_number}",
-                (20, 115),
+                (20, 235),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                0.8,
+                1.0,
                 (255, 255, 255),
                 2,
                 cv2.LINE_AA,
